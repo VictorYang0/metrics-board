@@ -1,0 +1,16 @@
+{
+  "wikiToken": "A6KAwaPptiGChfkp4wycL2T5nIg",
+  "spreadsheetToken": "",
+  "sheetIds": [],
+  "dateColumn": "日期",
+  "valueColumn": "指标",
+  "goalNameColumn": "目标名称",
+  "goalValueColumn": "目标值",
+  "goalLabels": {
+    "start": "目标开始时间",
+    "end": "目标结束时间",
+    "target": "目标指标",
+    "unit": "指标单位"
+  },
+  "units": {}
+}
