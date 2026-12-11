@@ -1,4 +1,5 @@
 import { fetchDashboard, resolveConfig } from '../../shared/feishu.mjs';
+import fileConfig from '../../config/metrics.json';
 
 type Env = Record<string, string | undefined>;
 
@@ -6,10 +7,11 @@ export async function onRequestGet({ env }: { env: Env }): Promise<Response> {
   try {
     const data = await fetchDashboard(
       resolveConfig({
-        spreadsheetToken: env.FEISHU_SPREADSHEET_TOKEN,
-        wikiToken: env.FEISHU_WIKI_TOKEN,
-        sheetIds: env.FEISHU_SHEET_IDS,
-        units: parseUnits(env.FEISHU_UNITS),
+        ...fileConfig,
+        spreadsheetToken: env.FEISHU_SPREADSHEET_TOKEN ?? fileConfig.spreadsheetToken,
+        wikiToken: env.FEISHU_WIKI_TOKEN ?? fileConfig.wikiToken,
+        sheetIds: env.FEISHU_SHEET_IDS ?? fileConfig.sheetIds,
+        units: parseUnits(env.FEISHU_UNITS) ?? fileConfig.units,
       }),
       env,
     );
