@@ -5,3 +5,7 @@ dist
 .DS_Store
 *.log
 dashboard-preview.png
+
+# 本地预览截图
+dashboard-preview.png
+dashboard-progress.png
