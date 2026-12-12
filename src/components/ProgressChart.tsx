@@ -4,7 +4,7 @@ import { LineChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { DayPoint, MetricMeta } from '../types';
-import { dateRange, dayDiff, formatNumber } from '../format';
+import { dateRange, dayDiff, formatDateOnly, formatNumber } from '../format';
 
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
@@ -19,6 +19,7 @@ type Progress = {
   planned: number[];
   actual: (number | null)[];
   actualPercent: number;
+  plannedPercent: number;
   actualPoints: number;
 };
 
@@ -78,6 +79,7 @@ function buildProgress(days: DayPoint[], metric: MetricMeta): Progress | null {
     planned,
     actual,
     actualPercent: round1((total / goal) * 100),
+    plannedPercent: round1((Math.min(Math.max(dayDiff(start, formatDateOnly(new Date())) ?? 0, 0), span) / span) * 100),
     actualPoints: actual.filter((value) => value !== null).length,
   };
 }
@@ -223,13 +225,27 @@ export default function ProgressChart({ days, metric, dark }: Props) {
   }, [progress, dark]);
 
   return (
-    <div className="chart-wrap">
-      <div className="chart" ref={containerRef} />
-      {!progress ? (
-        <p className="chart-empty">
-          {metric.goal ? '该指标还没有数据' : '该指标缺少目标值，无法计算进度'}
-        </p>
+    <>
+      <div className="chart-wrap">
+        <div className="chart" ref={containerRef} />
+        {!progress ? (
+          <p className="chart-empty">
+            {metric.goal ? '该指标还没有数据' : '该指标缺少目标值，无法计算进度'}
+          </p>
+        ) : null}
+      </div>
+      {progress ? (
+        <div className="progress-summary">
+          <div className="progress-stat">
+            <span>今日实际完成度</span>
+            <strong className="is-actual">{formatNumber(progress.actualPercent, 1)}%</strong>
+          </div>
+          <div className="progress-stat">
+            <span>今日预期完成度</span>
+            <strong>{formatNumber(progress.plannedPercent, 1)}%</strong>
+          </div>
+        </div>
       ) : null}
-    </div>
+    </>
   );
 }
