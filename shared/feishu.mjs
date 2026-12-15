@@ -19,6 +19,7 @@ const DEFAULT_CONFIG = {
   },
   units: {},
   unit: '',
+  metricTypes: {},
 };
 
 const MAX_DAYS = 180;
@@ -36,6 +37,7 @@ export function resolveConfig(input = {}) {
     sheetIds,
     goalLabels: { ...DEFAULT_CONFIG.goalLabels, ...(input.goalLabels ?? {}) },
     units: { ...(input.units ?? {}) },
+    metricTypes: { ...(input.metricTypes ?? {}) },
   };
 }
 
@@ -226,6 +228,8 @@ function parseSheet(config, sheet, title, rows) {
     ...(startDate ? { startDate } : {}),
     ...(endDate ? { endDate } : {}),
     decimals: detectDecimals(values),
+    // cumulative: 指标按天累加；level: 指标是水平值（如体重），进度按距目标的变化量计算
+    kind: config.metricTypes[title] === 'level' ? 'level' : 'cumulative',
   };
 
   return { metric, values: [...values.entries()] };

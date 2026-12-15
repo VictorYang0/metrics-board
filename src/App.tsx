@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DashboardData } from './types';
 import TrendChart from './components/TrendChart';
 import ProgressChart from './components/ProgressChart';
-import { dayMonthLabel, formatNumber, timeLabel, unitLabel, weekdayLabel } from './format';
+import { dayMonthLabel, formatDateOnly, formatNumber, timeLabel, unitLabel, weekdayLabel } from './format';
 
 const RANGES = [7, 30] as const;
 type Range = (typeof RANGES)[number];
@@ -69,14 +69,26 @@ export default function App() {
 
   const latest = data.days[data.days.length - 1];
   const activeMetric = data.metrics.find((m) => m.key === activeKey) ?? data.metrics[0];
+  // 顶部日期跟随当前指标的最新数据，避免某指标今天没记录时误导
+  const activeLatest = activeMetric
+    ? [...data.days].reverse().find((day) => typeof day[activeMetric.key] === 'number')
+    : undefined;
+  const latestDate = activeLatest?.date ?? latest.date;
+  const stale = latestDate !== formatDateOnly(new Date());
+  const goalDecimals =
+    activeMetric && typeof activeMetric.goal === 'number' && Number.isInteger(activeMetric.goal)
+      ? 0
+      : (activeMetric?.decimals ?? 0);
+  const goalUnit = activeMetric ? unitLabel(activeMetric.unit) : '';
 
   return (
     <div className="app">
       <header className="header">
         <div className="eyebrow">每日指标</div>
-        <h1>{dayMonthLabel(latest.date)}</h1>
+        <h1>{dayMonthLabel(latestDate)}</h1>
         <div className="sub">
-          {weekdayLabel(latest.date)} · {timeLabel(data.updatedAt)} 更新
+          {weekdayLabel(latestDate)} · {timeLabel(data.updatedAt)} 更新
+          {stale ? ' · 今日暂无数据' : ''}
         </div>
       </header>
 
@@ -122,8 +134,8 @@ export default function App() {
             <h2>目标进度</h2>
             {activeMetric && typeof activeMetric.goal === 'number' ? (
               <span className="panel-meta">
-                目标 {formatNumber(activeMetric.goal, activeMetric.decimals ?? 0)}
-                {unitLabel(activeMetric.unit)}
+                目标 {formatNumber(activeMetric.goal, goalDecimals)}
+                {goalUnit ? ` ${goalUnit}` : ''}
               </span>
             ) : null}
           </div>

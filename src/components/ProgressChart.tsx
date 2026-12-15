@@ -4,7 +4,7 @@ import { LineChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { DayPoint, MetricMeta } from '../types';
-import { dateRange, dayDiff, formatDateOnly, formatNumber } from '../format';
+import { dateRange, dayDiff, formatDateOnly, formatNumber, unitLabel } from '../format';
 
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
@@ -21,6 +21,8 @@ type Progress = {
   actualPercent: number;
   plannedPercent: number;
   actualPoints: number;
+  currentValue: number;
+  baseline?: number;
 };
 
 function round1(value: number): number {
@@ -37,20 +39,34 @@ function buildProgress(days: DayPoint[], metric: MetricMeta): Progress | null {
   const end = metric.endDate ?? lastDate;
   if (!start || !end) return null;
 
-  let total = 0;
+  const isLevel = metric.kind === 'level';
+  const values = new Map<string, number>();
   let lastValueDate = '';
-  const cumulative = new Map<string, number>();
+  let lastValue = 0;
 
   for (const day of days) {
     if (day.date < start) continue;
     const value = day[metric.key];
     if (typeof value === 'number') {
-      total += value;
+      values.set(day.date, value);
       lastValueDate = day.date;
+      lastValue = value;
     }
-    cumulative.set(day.date, total);
   }
   if (!lastValueDate) return null;
+
+  // 水平型指标以区间内第一个值为基准，进度 = 距目标的变化量占比
+  const baseline = isLevel
+    ? [...values.entries()].sort(([a], [b]) => a.localeCompare(b))[0]?.[1]
+    : undefined;
+  if (isLevel && typeof baseline !== 'number') return null;
+
+  const toPercent = (value: number): number => {
+    if (!isLevel || typeof baseline !== 'number') return round1((value / goal) * 100);
+    const delta = goal - baseline;
+    if (delta === 0) return 100;
+    return round1(((value - baseline) / delta) * 100);
+  };
 
   const axisEnd = lastValueDate > end ? lastValueDate : end;
   const dates = dateRange(start, axisEnd);
@@ -59,29 +75,47 @@ function buildProgress(days: DayPoint[], metric: MetricMeta): Progress | null {
   const span = Math.max(1, dayDiff(start, end) ?? 1);
   const planned: number[] = [];
   const actual: (number | null)[] = [];
-  let latest = 0;
-  let hasData = false;
+  let total = 0;
+  let current: number | undefined;
 
   for (const date of dates) {
     const diff = dayDiff(start, date) ?? 0;
     planned.push(round1(Math.min(Math.max(diff / span, 0), 1) * 100));
 
-    const value = cumulative.get(date);
-    if (typeof value === 'number') {
-      latest = value;
-      hasData = true;
+    const value = values.get(date);
+    if (isLevel) {
+      if (typeof value === 'number') current = value;
+      actual.push(current !== undefined && date <= lastValueDate ? toPercent(current) : null);
+    } else {
+      if (typeof value === 'number') total += value;
+      actual.push(date <= lastValueDate ? toPercent(total) : null);
     }
-    actual.push(hasData && date <= lastValueDate ? round1((latest / goal) * 100) : null);
   }
 
   return {
     dates,
     planned,
     actual,
-    actualPercent: round1((total / goal) * 100),
+    actualPercent: isLevel ? toPercent(lastValue) : round1((total / goal) * 100),
     plannedPercent: round1((Math.min(Math.max(dayDiff(start, formatDateOnly(new Date())) ?? 0, 0), span) / span) * 100),
     actualPoints: actual.filter((value) => value !== null).length,
+    currentValue: lastValue,
+    baseline,
   };
+}
+
+/** 水平型指标的当前值/目标/差值描述 */
+function levelStatus(metric: MetricMeta, current: number, baseline: number): string {
+  const goal = metric.goal ?? current;
+  const decimals = metric.decimals ?? 0;
+  const unit = unitLabel(metric.unit);
+  const suffix = unit ? ` ${unit}` : '';
+  const reached = baseline >= goal ? current <= goal : current >= goal;
+  const goalText = formatNumber(goal, Number.isInteger(goal) ? 0 : decimals);
+  const remaining = formatNumber(Math.abs(current - goal), decimals);
+  return `当前 ${formatNumber(current, decimals)}${suffix} · 目标 ${goalText}${suffix} · ${
+    reached ? '已达标' : `还差 ${remaining}${suffix}`
+  }`;
 }
 
 type TooltipItem = {
@@ -245,6 +279,9 @@ export default function ProgressChart({ days, metric, dark }: Props) {
             <strong>{formatNumber(progress.plannedPercent, 1)}%</strong>
           </div>
         </div>
+      ) : null}
+      {progress && metric.kind === 'level' && typeof progress.baseline === 'number' ? (
+        <p className="progress-extra">{levelStatus(metric, progress.currentValue, progress.baseline)}</p>
       ) : null}
     </>
   );

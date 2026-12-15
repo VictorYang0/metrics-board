@@ -79,11 +79,18 @@ export default function TrendChart({ days, metric, range, dark }: Props) {
         },
         yAxis: {
           type: 'value',
+          // 水平型指标（如体重）不应该从 0 开始，否则看不出波动
+          scale: metric.kind === 'level',
           name: unit,
           nameTextStyle: { color: muted, fontSize: 10, align: 'left' },
           nameGap: 14,
           splitNumber: 3,
-          axisLabel: { color: muted, fontSize: 10, formatter: (value: number) => formatAxis(value) },
+          axisLabel: {
+            color: muted,
+            fontSize: 10,
+            formatter: (value: number) =>
+              metric.kind === 'level' && decimals > 0 ? formatNumber(value, 1) : formatAxis(value),
+          },
           splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
         },
         series: [

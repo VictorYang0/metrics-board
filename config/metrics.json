@@ -12,5 +12,8 @@
     "target": "目标指标",
     "unit": "指标单位"
   },
-  "units": {}
+  "units": {},
+  "metricTypes": {
+    "体重": "level"
+  }
 }
