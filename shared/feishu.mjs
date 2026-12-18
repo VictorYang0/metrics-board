@@ -67,16 +67,12 @@ export async function fetchDashboard(configInput, env = {}) {
 
   const metrics = [];
   const dayMap = new Map();
+  const rowsBySheet = await loadSheetRows(token, spreadsheetToken, targets);
 
   for (const sheet of targets) {
     const title = String(sheet.title ?? '').trim() || sheet.sheet_id;
-    let rows;
-    try {
-      rows = await readSheetValues(token, spreadsheetToken, sheet.sheet_id);
-    } catch (error) {
-      console.warn(`跳过「${title}」：${error instanceof Error ? error.message : error}`);
-      continue;
-    }
+    const rows = rowsBySheet.get(sheet.sheet_id);
+    if (!rows) continue;
 
     const parsed = parseSheet(config, sheet, title, rows);
     if (!parsed) {
@@ -155,6 +151,55 @@ async function listSheets(token, spreadsheetToken) {
     throw new Error('未能读取工作表列表，请确认应用已被加入该表格（协作者 / 知识库成员）');
   }
   return [...sheets].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+}
+
+/** 一次性批量读取所有目标表，减少跨境请求次数；失败时退回逐表读取 */
+async function loadSheetRows(token, spreadsheetToken, sheets) {
+  try {
+    return await readSheetsBatch(token, spreadsheetToken, sheets);
+  } catch (error) {
+    console.warn(`批量读取失败，改为逐表读取：${error instanceof Error ? error.message : error}`);
+  }
+
+  const rowsBySheet = new Map();
+  const results = await Promise.allSettled(
+    sheets.map((sheet) => readSheetValues(token, spreadsheetToken, sheet.sheet_id)),
+  );
+  results.forEach((result, index) => {
+    const sheet = sheets[index];
+    const title = String(sheet.title ?? '').trim() || sheet.sheet_id;
+    if (result.status === 'fulfilled') {
+      rowsBySheet.set(sheet.sheet_id, result.value);
+    } else {
+      console.warn(`跳过「${title}」：${result.reason instanceof Error ? result.reason.message : result.reason}`);
+    }
+  });
+  return rowsBySheet;
+}
+
+async function readSheetsBatch(token, spreadsheetToken, sheets) {
+  const ranges = sheets.map((sheet) => `${sheet.sheet_id}!A1:Z500`);
+  const url =
+    `https://open.feishu.cn/open-apis/sheets/v2/spreadsheets/${spreadsheetToken}/values_batch_get` +
+    `?ranges=${encodeURIComponent(ranges.join(','))}&valueRenderOption=ToString`;
+  const json = await feishuGet(url, token);
+  const valueRanges = json.data?.valueRanges;
+  if (!Array.isArray(valueRanges) || valueRanges.length !== ranges.length) {
+    throw new Error('批量读取返回的工作表数量不一致');
+  }
+
+  const rowsBySheet = new Map();
+  valueRanges.forEach((valueRange, index) => {
+    const sheet = sheets[index];
+    const title = String(sheet.title ?? '').trim() || sheet.sheet_id;
+    const rows = valueRange?.values;
+    if (!Array.isArray(rows) || rows.length < 2) {
+      console.warn(`跳过「${title}」：表格内容为空`);
+      return;
+    }
+    rowsBySheet.set(sheet.sheet_id, rows);
+  });
+  return rowsBySheet;
 }
 
 async function readSheetValues(token, spreadsheetToken, sheetId) {
