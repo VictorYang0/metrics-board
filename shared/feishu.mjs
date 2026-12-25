@@ -22,7 +22,7 @@ const DEFAULT_CONFIG = {
   metricTypes: {},
 };
 
-const MAX_DAYS = 180;
+const MAX_DAYS = 360;
 
 export function resolveConfig(input = {}) {
   const sheetIds = Array.isArray(input.sheetIds)

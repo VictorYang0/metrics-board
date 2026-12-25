@@ -4,13 +4,13 @@ import TrendChart from './components/TrendChart';
 import ProgressChart from './components/ProgressChart';
 import { dayMonthLabel, formatDateOnly, formatNumber, timeLabel, unitLabel, weekdayLabel } from './format';
 
-const RANGES = [7, 30] as const;
+const RANGES = [30, 360] as const;
 type Range = (typeof RANGES)[number];
 
 export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [range, setRange] = useState<Range>(7);
+  const [range, setRange] = useState<Range>(30);
   const [activeKey, setActiveKey] = useState('');
   const [dark, setDark] = useState(
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,

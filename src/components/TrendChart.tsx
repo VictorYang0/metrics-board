@@ -11,7 +11,7 @@ echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
 type Props = {
   days: DayPoint[];
   metric: MetricMeta;
-  range: 7 | 30;
+  range: 30 | 360;
   dark: boolean;
 };
 
@@ -74,7 +74,7 @@ export default function TrendChart({ days, metric, range, dark }: Props) {
           axisLabel: {
             color: muted,
             fontSize: 10,
-            interval: range === 30 ? 6 : 0,
+            interval: Math.max(0, Math.ceil(points.length / 6) - 1),
           },
         },
         yAxis: {
